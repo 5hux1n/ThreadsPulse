@@ -5,8 +5,27 @@ temp_dir=$(mktemp -d /tmp/tp-notification-test.XXXXXX)
 trap 'rm -rf "$temp_dir"' EXIT
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode-16.4.app/Contents/Developer}"
 export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
+mkdir -p "$temp_dir/stub-inc/UIKit"
+cat > "$temp_dir/stub-inc/UIKit/UIKit.h" <<'HDR'
+#import <Foundation/Foundation.h>
+typedef double CGFloat;
+@interface UIView : NSObject
+@end
+HDR
+cat > "$temp_dir/author-stub.m" <<'OBJC'
+#import <Foundation/Foundation.h>
+@interface TPAuthorInfo : NSObject
++ (NSDictionary *)exportCache;
++ (NSInteger)importCache:(NSDictionary *)entries;
+@end
+@implementation TPAuthorInfo
++ (NSDictionary *)exportCache { return @{}; }
++ (NSInteger)importCache:(NSDictionary *)entries { return 0; }
+@end
+OBJC
 xcrun --sdk macosx clang -fobjc-arc -DTP_NOTIFICATION_PREFS_TESTING=1 -framework Foundation \
-    "$root/tests/notification-prefs.m" "$root/TPNotificationPrefs.m" "$root/TPPrefs.m" -o "$temp_dir/prefs"
+    -I "$temp_dir/stub-inc" \
+    "$root/tests/notification-prefs.m" "$root/TPNotificationPrefs.m" "$root/TPPrefs.m" "$temp_dir/author-stub.m" -o "$temp_dir/prefs"
 "$temp_dir/prefs"
 python3 - "$root" "$temp_dir/notification-localization.x" <<'PY'
 from pathlib import Path

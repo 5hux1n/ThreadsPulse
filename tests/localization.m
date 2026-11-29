@@ -28,7 +28,7 @@ static NSInteger TPTestLanguage;
 #pragma clang diagnostic pop
 
 static void TPCheckTable(NSDictionary<NSString *, NSString *> *table) {
-    NSCAssert(table.count == 346, @"Exercise every existing translation");
+    NSCAssert(table.count == 568, @"Exercise every existing translation");
     for (NSString *key in table) {
         NSCAssert([TPLocalized(key) isEqual:table[key]], @"Wrong translation for %@: %@", key, TPLocalized(key));
     }
@@ -42,17 +42,17 @@ int main(int argc, const char *argv[]) { @autoreleasepool {
     NSCAssert(argc >= 2, @"Expected the independently decoded source tables");
     NSData *data = [NSData dataWithContentsOfFile:[NSString stringWithUTF8String:argv[1]]];
     NSDictionary *tables = [NSPropertyListSerialization propertyListWithData:data options:0 format:NULL error:NULL];
-    NSArray *codes = @[@"en", @"zh-Hant", @"zh-Hans", @"ja", @"ko"];
-    for (NSInteger selection = 1; selection <= 5; selection++) {
+    NSArray *codes = @[@"en", @"zh-Hant", @"zh-Hans", @"ja", @"ko", @"vi"];
+    for (NSInteger selection = 1; selection <= 6; selection++) {
         TPTestLanguage = selection;
         TPCheckTable(tables[codes[selection - 1]]);
     }
     // Return from a manual selection to the current process's actual AppleLanguages preference.
     NSString *systemCode = NSProcessInfo.processInfo.environment[@"TP_TEST_SYSTEM_TABLE"];
     NSCAssert(tables[systemCode], @"Expected system language table");
-    for (NSNumber *selection in @[@0, @(-1), @6, @3, @0]) {
+    for (NSNumber *selection in @[@0, @(-1), @7, @3, @0]) {
         TPTestLanguage = selection.integerValue;
         TPCheckTable(tables[TPTestLanguage == 3 ? @"zh-Hans" : systemCode]);
     }
-    printf("embedded localization: PASS (5 tables, system %s, dynamic selection, missing keys)\n", systemCode.UTF8String);
+    printf("embedded localization: PASS (6 tables, system %s, dynamic selection, missing keys)\n", systemCode.UTF8String);
 } return 0; }

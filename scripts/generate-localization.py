@@ -67,7 +67,7 @@ def main():
     info = plistlib.loads((args.source / "Info.plist").read_bytes())
     codes = info["CFBundleLocalizations"]
     development_region = info["CFBundleDevelopmentRegion"]
-    if codes != ["en", "zh-Hant", "zh-Hans", "ja", "ko"] or development_region != "en":
+    if codes != ["en", "zh-Hant", "zh-Hans", "ja", "ko", "vi"] or development_region != "en":
         parser.error("Update the language preference mapping before changing supported languages")
     tables = {}
     for code in codes:

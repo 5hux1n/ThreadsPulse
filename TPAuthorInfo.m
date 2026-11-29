@@ -6,9 +6,9 @@
 #import "TPVersion.h"
 #import "TPDownloader.h"
 #import <objc/runtime.h>
+#import <dlfcn.h>
 #import <objc/message.h>
 #import <malloc/malloc.h>
-#import <dlfcn.h>
 
 NSString *const TPAuthorInfoDidUpdateNotification = @"TPAuthorInfoDidUpdateNotification";
 void (^TPAuthorOpenProfile)(NSString *username);
@@ -205,7 +205,8 @@ static void TPSaveCacheSoon(void) {
     });
 }
 
-static NSMutableDictionary<NSString *, NSString *> *gHeaderNames;   // pk -> handle seen in a feed header
+static NSMutableDictionary<NSString *, NSString *> *gHeaderNames;
+static NSMutableDictionary<NSString *, NSString *> *gPostAuthors;   // pk -> handle seen in a feed header
 
 static void TPStore(NSString *pk, NSString *location, NSString *joined, NSString *number, BOOL hidden, BOOL failed, NSDictionary *extra) {
     if (![extra[@"u"] length] && gHeaderNames[pk]) {
@@ -261,6 +262,37 @@ static void TPStore(NSString *pk, NSString *location, NSString *joined, NSString
     [self pump];
 }
 
++ (NSDictionary *)exportCache {
+    TPLoadCache();
+    NSTimeInterval now = NSDate.date.timeIntervalSince1970;
+    NSMutableDictionary *out = [NSMutableDictionary dictionary];
+    [gCache enumerateKeysAndObjectsUsingBlock:^(NSString *pk, NSDictionary *e, BOOL *stop) {
+        if ([e[@"x"] doubleValue] <= now) return;
+        if (![e[@"location"] length] && ![e[@"joined"] length] && ![e[@"hidden"] boolValue]) return;   // failed lookups
+        out[pk] = e;
+    }];
+    return out;
+}
+
++ (NSInteger)importCache:(NSDictionary *)entries {
+    if (![entries isKindOfClass:[NSDictionary class]]) return 0;
+    TPLoadCache();
+    NSTimeInterval now = NSDate.date.timeIntervalSince1970;
+    __block NSInteger n = 0;
+    [entries enumerateKeysAndObjectsUsingBlock:^(id pk, id e, BOOL *stop) {
+        if (![pk isKindOfClass:[NSString class]] || ![e isKindOfClass:[NSDictionary class]]) return;
+        if ([e[@"v"] integerValue] < 3 || [e[@"x"] doubleValue] <= now) return;
+        if ([gCache[pk][@"x"] doubleValue] >= [e[@"x"] doubleValue]) return;
+        gCache[pk] = e;
+        n++;
+    }];
+    if (n) {
+        TPSaveCacheSoon();
+        [NSNotificationCenter.defaultCenter postNotificationName:TPAuthorInfoDidUpdateNotification object:nil userInfo:@{}];
+    }
+    return n;
+}
+
 + (void)clearCache {
     TPLoadCache();
     [gCache removeAllObjects];
@@ -268,15 +300,16 @@ static void TPStore(NSString *pk, NSString *location, NSString *joined, NSString
     [NSNotificationCenter.defaultCenter postNotificationName:TPAuthorInfoDidUpdateNotification object:nil userInfo:@{}];
 }
 
-+ (NSUInteger)cachedCount { TPLoadCache(); return gCache.count; }
+// The same authors Location Stats and the backup count: expired entries and failed lookups left out.
++ (NSUInteger)cachedCount { return [self allEntries].count; }
 
 + (NSArray<NSDictionary *> *)allEntries {
     TPLoadCache();
     NSTimeInterval now = [NSDate date].timeIntervalSince1970;
     NSMutableArray *out = [NSMutableArray array];
     [gCache enumerateKeysAndObjectsUsingBlock:^(NSString *pk, NSDictionary *e, BOOL *stop) {
-        if ([e[@"x"] doubleValue] < now) return;
-        if (!e[@"location"] && !e[@"hidden"] && !e[@"joined"]) return;   // failed lookups
+        if ([e[@"x"] doubleValue] <= now) return;
+        if (![e[@"location"] length] && ![e[@"joined"] length] && ![e[@"hidden"] boolValue]) return;   // failed lookups
         NSMutableDictionary *m = [e mutableCopy];
         m[@"pk"] = pk;
         [out addObject:m];
@@ -403,22 +436,19 @@ static BOOL TPIsNewAccountAtDate(NSString *joined, NSDate *date) {
 
 #pragma mark - Pointer safety
 
-static CFMutableSetRef gClassSet;
-
-static void TPBuildClassSet(void) {
-    if (gClassSet) return;
-    CFMutableSetRef set = CFSetCreateMutable(NULL, 0, NULL);
-    typedef Class __unsafe_unretained *(*TPCopyClasses)(unsigned int *);
-    static TPCopyClasses copyClasses;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ copyClasses = (TPCopyClasses)dlsym(RTLD_DEFAULT, "objc_copyRealizedClassList"); });
-    if (copyClasses) {
-        unsigned int n = 0;
-        Class __unsafe_unretained *list = copyClasses(&n);
-        for (unsigned int i = 0; i < n; i++) CFSetAddValue(set, (__bridge const void *)list[i]);
-        free(list);
+// A class pointer read from memory counts as a class when it lies inside a loaded image (the app,
+// a framework or the system). objc_copyClassList used to supply the full list, but it loads every
+// class in Threads at once, which crashes on iOS 16.
+// A real class's isa (its metaclass) and the metaclass's isa (the root metaclass) also lie in an
+// image; checking all three with dladdr only ever reads memory inside loaded images.
+static BOOL TPIsImageClass(uintptr_t isa) {
+    for (int depth = 0; depth < 3; depth++) {
+        if (isa < 0x100000000ULL) return NO;
+        Dl_info info;
+        if (!dladdr((const void *)isa, &info) || !info.dli_fname) return NO;
+        isa = *(const uintptr_t *)isa & 0x0000000ffffffff8ULL;
     }
-    gClassSet = set;
+    return YES;
 }
 
 // Block arguments of unknown signature are received as raw pointers; only treat one as an object
@@ -432,7 +462,7 @@ static id TPAsObject(void *p) {
     uintptr_t isa = *(uintptr_t *)p;
     const uintptr_t masks[] = { 0x0000000ffffffff8ULL, 0x007ffffffffffff8ULL, ~(uintptr_t)7 };
     for (int i = 0; i < 3; i++) {
-        if (gClassSet && CFSetContainsValue(gClassSet, (const void *)(isa & masks[i]))) return (__bridge id)p;
+        if (TPIsImageClass(isa & masks[i])) return (__bridge id)p;
     }
     return nil;
 }
@@ -1070,7 +1100,6 @@ static NSString *TPSwiftString(const void *base) {
     uintptr_t obj = (uintptr_t)(w1 & 0x0FFFFFFFFFFFFFFFULL);
     if (obj < 0x100000000ULL) return nil;
     if (disc & 0x40) { // bridged NSString
-        TPBuildClassSet();
         id o = TPAsObject((void *)obj);
         return [o isKindOfClass:[NSString class]] ? [o copy] : nil;
     }
@@ -1085,11 +1114,24 @@ static BOOL TPIsDigits(NSString *s) {
     return [s rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet.invertedSet].location == NSNotFound;
 }
 
+// Swift ivars of struct/enum/optional type have no type encoding; their raw bits aren't an
+// object. Read an ivar as an object only when it is one (see TPDownloader's ivarValue).
+static id TPCheckedIvarAI(id obj, Ivar iv) {
+    if (!obj || !iv) return nil;
+    const char *enc = ivar_getTypeEncoding(iv);
+    if (enc && enc[0] == '@') return object_getIvar(obj, iv);
+    if (enc && enc[0]) return nil;
+    void *p = *(void **)((uint8_t *)(__bridge void *)obj + ivar_getOffset(iv));
+    uintptr_t v = (uintptr_t)p;
+    if (!v) return nil;
+    if ((intptr_t)v < 0) return object_getClass((__bridge id)p) ? (__bridge id)p : nil;
+    if (v < 0x100000000ULL || (v & 7) || malloc_size(p) < 16) return nil;
+    return (__bridge id)p;
+}
+
 static id TPIvarObject(id obj, const char *name) {
     if (!obj) return nil;
-    Ivar iv = class_getInstanceVariable(object_getClass(obj), name);
-    if (!iv) return nil;
-    return object_getIvar(obj, iv);
+    return TPCheckedIvarAI(obj, class_getInstanceVariable(object_getClass(obj), name));
 }
 
 static NSString *TPHeaderPk(UIView *contentView) {
@@ -1107,13 +1149,11 @@ static NSString *TPHeaderPk(UIView *contentView) {
     return TPIsDigits(pk) ? pk : nil;
 }
 
-+ (NSString *)pkForHeader:(UIView *)contentView { return TPHeaderPk(contentView); }
-
 #pragma mark - Badge
 
 // The header's title is the author's handle. Some About-this-profile layouts have no Name row, so
 // the handle seen here fills the gap (Location Stats needs it to open the profile).
-static NSAttributedString *TPTitleText(UIView *v, int depth) {
+static NSAttributedString *TPTitleAttributedText(UIView *v, int depth) {
     if (!v || depth > 4) return nil;
     if ([v isKindOfClass:[UILabel class]]) {
         UILabel *label = (UILabel *)v;
@@ -1123,13 +1163,17 @@ static NSAttributedString *TPTitleText(UIView *v, int depth) {
         id t = [(id)v attributedText];
         if ([t isKindOfClass:[NSAttributedString class]]) return t;
     }
-    for (UIView *s in v.subviews) { NSAttributedString *t = TPTitleText(s, depth + 1); if (t.length) return t; }
+    for (UIView *s in v.subviews) { NSAttributedString *t = TPTitleAttributedText(s, depth + 1); if (t.length) return t; }
     return nil;
+}
+
+static NSString *TPTitleText(UIView *v, int depth) {
+    return TPTitleAttributedText(v, depth).string;
 }
 
 static void TPNoteHeaderName(NSString *pk, UIView *title) {
     if (!pk.length) return;
-    NSString *t = [TPTitleText(title, 0).string stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSString *t = [TPTitleText(title, 0) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     // The title can carry a verified mark or other trailing text; keep the leading handle.
     NSRange r = [t ?: @"" rangeOfString:@"^[A-Za-z0-9._]{1,30}" options:NSRegularExpressionSearch];
     if (r.location == NSNotFound) return;
@@ -1241,8 +1285,13 @@ static NSString *TPFlagForCountry(NSString *name) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         NSMutableDictionary *m = [NSMutableDictionary dictionary];
-        NSArray *locales = @[@"zh_TW", @"zh_HK", @"zh_MO", @"zh_Hant", @"zh_Hans_CN", @"zh_Hans_SG", @"en_US", @"en_GB",
-                             @"ja_JP", @"ko_KR", NSLocale.currentLocale.localeIdentifier];
+        // Threads writes the country in its own display language, which can be any of these (and
+        // isn't always the device's region), so names in all of them are matched.
+        NSMutableArray *locales = [@[@"zh_TW", @"zh_HK", @"zh_MO", @"zh_Hant", @"zh_Hans_CN", @"zh_Hans_SG", @"en_US", @"en_GB",
+                                     @"ja_JP", @"ko_KR", @"vi_VN", @"th_TH", @"id_ID", @"ms_MY", @"fil_PH", @"es_ES", @"es_MX",
+                                     @"pt_BR", @"pt_PT", @"fr_FR", @"de_DE", @"it_IT", @"nl_NL", @"ru_RU", @"uk_UA", @"pl_PL",
+                                     @"tr_TR", @"ar", @"hi_IN", NSLocale.currentLocale.localeIdentifier] mutableCopy];
+        [locales addObjectsFromArray:NSLocale.preferredLanguages];
         for (NSString *lid in locales) {
             NSLocale *loc = [NSLocale localeWithLocaleIdentifier:lid];
             for (NSString *cc in NSLocale.ISOCountryCodes) {
@@ -1254,17 +1303,184 @@ static NSString *TPFlagForCountry(NSString *name) {
                                  @"南韓": @"KR", @"韓國": @"KR", @"北韓": @"KP", @"中國": @"CN", @"中國大陸": @"CN",
                                  @"香港": @"HK", @"澳門": @"MO", @"紐西蘭": @"NZ", @"新西蘭": @"NZ", @"英國": @"GB",
                                  @"美國": @"US", @"阿拉伯聯合大公國": @"AE", @"Taiwan": @"TW", @"South Korea": @"KR",
-                                 @"United States": @"US", @"United Kingdom": @"GB", @"Hong Kong": @"HK", @"Macau": @"MO" };
+                                 @"United States": @"US", @"United Kingdom": @"GB", @"Hong Kong": @"HK", @"Macau": @"MO",
+                                 @"澳洲": @"AU", @"中国大陆": @"CN", @"Mainland China": @"CN", @"China mainland": @"CN",
+                                 @"捷克共和國": @"CZ", @"捷克共和国": @"CZ", @"Czech Republic": @"CZ", @"Czechia": @"CZ",
+                                 @"チェコ共和国": @"CZ", @"체코 공화국": @"CZ", @"Cộng hòa Séc": @"CZ", @"Séc": @"CZ",
+                                 @"Úc": @"AU", @"Trung Quốc": @"CN", @"Trung Quốc Đại Lục": @"CN", @"Đài Loan": @"TW",
+                                 @"Türkiye": @"TR", @"Turkey": @"TR", @"Vietnam": @"VN", @"Viet Nam": @"VN", @"Việt Nam": @"VN" };
         [m addEntriesFromDictionary:extra];
+        // Spellings Threads uses that iOS's own country names don't cover (ISO-style English names,
+        // Japanese and Korean official forms and so on), cross-checked with lee-su-threads' list.
+        NSDictionary *alt = @{ @"阿联酋": @"AE",
+                                 @"antigua and barbuda": @"AG",
+                                 @"安吉拉": @"AI",
+                                 @"남극": @"AQ",
+                                 @"アメリカ領サモア": @"AS",
+                                 @"아메리칸사모아": @"AS",
+                                 @"澳大利亞": @"AU",
+                                 @"奥兰": @"AX",
+                                 @"奧蘭": @"AX",
+                                 @"bosnia and herzegovina": @"BA",
+                                 @"波赫": @"BA",
+                                 @"波黑": @"BA",
+                                 @"saint barthélemy": @"BL",
+                                 @"brunei darussalam": @"BN",
+                                 @"ブルネイ・ダルサラーム": @"BN",
+                                 @"bolivia, plurinational state of": @"BO",
+                                 @"ボリビア多民族国": @"BO",
+                                 @"bonaire, sint eustatius and saba": @"BQ",
+                                 @"ボネール、シント・ユースタティウスおよびサバ": @"BQ",
+                                 @"荷兰加勒比区": @"BQ",
+                                 @"보네르섬": @"BQ",
+                                 @"布韋島": @"BV",
+                                 @"ココス（キーリング）諸島": @"CC",
+                                 @"科科斯（基林）群島": @"CC",
+                                 @"congo, democratic republic of the": @"CD",
+                                 @"コンゴ民主共和国": @"CD",
+                                 @"刚果民主共和国": @"CD",
+                                 @"剛果民主共和國": @"CD",
+                                 @"콩고 민주 공화국": @"CD",
+                                 @"中非": @"CF",
+                                 @"중앙아프리카 공화국": @"CF",
+                                 @"congo": @"CG",
+                                 @"コンゴ共和国": @"CG",
+                                 @"刚果共和国": @"CG",
+                                 @"剛果共和國": @"CG",
+                                 @"콩고 공화국": @"CG",
+                                 @"côte d'ivoire": @"CI",
+                                 @"中華人民共和国": @"CN",
+                                 @"cabo verde": @"CV",
+                                 @"古拉索": @"CW",
+                                 @"도미니카 연방": @"DM",
+                                 @"多明尼加": @"DO",
+                                 @"多米尼加": @"DO",
+                                 @"에리트레아": @"ER",
+                                 @"falkland islands (malvinas)": @"FK",
+                                 @"フォークランド（マルビナス）諸島": @"FK",
+                                 @"micronesia, federated states of": @"FM",
+                                 @"密克罗尼西亚联邦": @"FM",
+                                 @"密克羅尼西亞聯邦": @"FM",
+                                 @"미크로네시아 연방": @"FM",
+                                 @"united kingdom of great britain and northern ireland": @"GB",
+                                 @"フランス領ギアナ": @"GF",
+                                 @"根西": @"GG",
+                                 @"건지섬": @"GG",
+                                 @"south georgia and the south sandwich islands": @"GS",
+                                 @"南喬治亞和南桑威奇群島": @"GS",
+                                 @"hong kong": @"HK",
+                                 @"hongkong": @"HK",
+                                 @"香港": @"HK",
+                                 @"홍콩": @"HK",
+                                 @"heard island and mcdonald islands": @"HM",
+                                 @"ハード島とマクドナルド諸島": @"HM",
+                                 @"赫德及麥當勞群島": @"HM",
+                                 @"イギリス領インド洋地域": @"IO",
+                                 @"iran, islamic republic of": @"IR",
+                                 @"イラン・イスラム共和国": @"IR",
+                                 @"泽西": @"JE",
+                                 @"澤西": @"JE",
+                                 @"저지섬": @"JE",
+                                 @"saint kitts and nevis": @"KN",
+                                 @"セントクリストファー・ネイビス": @"KN",
+                                 @"korea, democratic people's republic of": @"KP",
+                                 @"朝鮮民主主義人民共和国": @"KP",
+                                 @"조선민주주의인민공화국": @"KP",
+                                 @"korea, republic of": @"KR",
+                                 @"大韓民国": @"KR",
+                                 @"lao people's democratic republic": @"LA",
+                                 @"ラオス人民民主共和国": @"LA",
+                                 @"saint lucia": @"LC",
+                                 @"moldova, republic of": @"MD",
+                                 @"モルドバ共和国": @"MD",
+                                 @"saint martin (french part)": @"MF",
+                                 @"サン・マルタン（フランス領）": @"MF",
+                                 @"myanmar": @"MM",
+                                 @"ミャンマー": @"MM",
+                                 @"蒙古国": @"MN",
+                                 @"蒙古國": @"MN",
+                                 @"macao": @"MO",
+                                 @"マカオ": @"MO",
+                                 @"澳門": @"MO",
+                                 @"澳门": @"MO",
+                                 @"마카오": @"MO",
+                                 @"북마리아나 제도": @"MP",
+                                 @"몬트세랫": @"MS",
+                                 @"누벨칼레도니": @"NC",
+                                 @"紐埃": @"NU",
+                                 @"フランス領ポリネシア": @"PF",
+                                 @"saint pierre and miquelon": @"PM",
+                                 @"圣皮埃尔和密克隆": @"PM",
+                                 @"pitcairn": @"PN",
+                                 @"ピトケアン": @"PN",
+                                 @"palestine, state of": @"PS",
+                                 @"パレスチナ": @"PS",
+                                 @"巴勒斯坦": @"PS",
+                                 @"팔레스타인": @"PS",
+                                 @"russian federation": @"RU",
+                                 @"ロシア連邦": @"RU",
+                                 @"saint helena, ascension and tristan da cunha": @"SH",
+                                 @"セントヘレナ・アセンションおよびトリスタンダクーニャ": @"SH",
+                                 @"圣赫勒拿、阿森松和特里斯坦-达库尼亚": @"SH",
+                                 @"聖赫勒拿、亞森欣和崔斯坦達庫尼亞": @"SH",
+                                 @"svalbard and jan mayen": @"SJ",
+                                 @"スヴァールバル諸島およびヤンマイエン島": @"SJ",
+                                 @"斯瓦爾巴和揚馬延": @"SJ",
+                                 @"스발바르 얀마옌": @"SJ",
+                                 @"sao tome and principe": @"ST",
+                                 @"sint maarten (dutch part)": @"SX",
+                                 @"シント・マールテン（オランダ領）": @"SX",
+                                 @"syrian arab republic": @"SY",
+                                 @"シリア・アラブ共和国": @"SY",
+                                 @"turks and caicos islands": @"TC",
+                                 @"特克斯與凱科斯群島": @"TC",
+                                 @"フランス領南方・南極地域": @"TF",
+                                 @"法属南部和南极领地": @"TF",
+                                 @"法屬南部和南極領地": @"TF",
+                                 @"프랑스령 남방 및 남극 지역": @"TF",
+                                 @"托克勞": @"TK",
+                                 @"trinidad and tobago": @"TT",
+                                 @"台湾地区": @"TW",
+                                 @"tanzania, united republic of": @"TZ",
+                                 @"united states minor outlying islands": @"UM",
+                                 @"미국령 군소 제도": @"UM",
+                                 @"米国": @"US",
+                                 @"holy see": @"VA",
+                                 @"saint vincent and the grenadines": @"VC",
+                                 @"セントビンセント・グレナディーン": @"VC",
+                                 @"세인트빈센트 그레나딘": @"VC",
+                                 @"venezuela, bolivarian republic of": @"VE",
+                                 @"ベネズエラ・ボリバル共和国": @"VE",
+                                 @"virgin islands (british)": @"VG",
+                                 @"イギリス領ヴァージン諸島": @"VG",
+                                 @"virgin islands (u.s.)": @"VI",
+                                 @"アメリカ領ヴァージン諸島": @"VI",
+                                 @"viet nam": @"VN",
+                                 @"wallis and futuna": @"WF",
+                                 @"瓦利斯和富圖那": @"WF",
+                                 @"왈리스 푸투나": @"WF",
+                                 @"남아프리카 공화국": @"ZA"
+ };
+        [m addEntriesFromDictionary:alt];
+        // Keys are matched without regard to case.
+        NSMutableDictionary *lower = [NSMutableDictionary dictionaryWithCapacity:m.count];
+        [m enumerateKeysAndObjectsUsingBlock:^(NSString *k, NSString *v, BOOL *stop) { if (!lower[k.lowercaseString]) lower[k.lowercaseString] = v; }];
+        m = lower;
         map = m;
     });
-    NSString *key = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    NSString *key = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet].lowercaseString;
     NSString *cc = map[key];
     if (!cc) {
-        for (NSString *suffix in @[@"特別行政區", @"特别行政区", @"SAR China", @"S.A.R."]) {
+        for (NSString *suffix in @[@"特別行政區", @"特别行政区", @"sar china", @"s.a.r."]) {
             NSRange r = [key rangeOfString:suffix];
             if (r.location != NSNotFound) { cc = map[[[key stringByReplacingCharactersInRange:r withString:@""] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]]; if (cc) break; }
         }
+    }
+    if (!cc) {
+        // "Name (Other Name)" or a different capitalization.
+        NSRange paren = [key rangeOfString:@" ("];
+        NSString *base = paren.location != NSNotFound ? [key substringToIndex:paren.location] : key;
+        cc = map[base];
     }
     if (cc.length != 2) return nil;
     NSMutableString *flag = [NSMutableString string];
@@ -1403,7 +1619,129 @@ static NSAttributedString *TPBadgeText(NSDictionary *info, UIFont *font, UIColor
     return visible ? extra : 0;
 }
 
+static Ivar TPFindIvar(id obj, const char *name) {
+    for (Class c = obj ? object_getClass(obj) : Nil; c; c = class_getSuperclass(c)) {
+        Ivar iv = class_getInstanceVariable(c, name);
+        if (iv) return iv;
+    }
+    return NULL;
+}
+
+static id TPIvarDeep(id obj, const char *name) {
+    Ivar iv = TPFindIvar(obj, name);
+    return TPCheckedIvarAI(obj, iv);
+}
+
+static NSString *TPUsernameOf(id user) {
+    if (!user || ![user respondsToSelector:@selector(username)]) return nil;
+    id u = nil;
+    @try { u = [user valueForKey:@"username"]; } @catch (__unused id e) {}
+    return [u isKindOfClass:[NSString class]] && [u length] ? u : nil;
+}
+
+// Author and post of a feed post header, from its model (the title is drawn text, not readable):
+// author from the profile picture's user or the header's user fragment, post from its media.
++ (NSDictionary *)postInfoInHeader:(UIView *)contentView {
+    NSMutableDictionary *out = [NSMutableDictionary dictionary];
+    id pic = TPIvarDeep(contentView, "profilePictureView");
+    id image = TPIvarDeep(pic, "image");
+    NSString *author = TPUsernameOf(TPIvarDeep(image, "_profileImageModel_user"));
+    if (author) out[@"via"] = @"picture";
+    id vm = TPIvarDeep(contentView, "viewModel");
+    if (!author) { author = TPUsernameOf(TPIvarDeep(vm, "userFragment")); if (author) out[@"via"] = @"user"; }
+    if (!author) {
+        UIView *title = TPIvarObject(contentView, "titleLabel") ?: TPIvarObject(contentView, "$__lazy_storage_$_titleLabel");
+        id tv = TPIvarDeep(title, "textView");
+        id styled = [tv respondsToSelector:@selector(styledString)] ? [tv valueForKey:@"styledString"] : nil;
+        NSAttributedString *as = [styled respondsToSelector:@selector(attributedString)] ? [styled valueForKey:@"attributedString"] : nil;
+        NSString *t = [as isKindOfClass:[NSAttributedString class]] ? as.string : TPTitleText(title, 0);
+        NSRange r = [t ?: @"" rangeOfString:@"^[A-Za-z0-9._]{1,30}" options:NSRegularExpressionSearch];
+        if (r.location != NSNotFound) { author = [t substringWithRange:r]; out[@"via"] = @"title"; }
+    }
+    if (!author) {
+        NSString *pk = TPHeaderPk(contentView);
+        author = pk ? (gCache[pk][@"u"] ?: gHeaderNames[pk]) : nil;
+        if (author) out[@"via"] = @"cache";
+    }
+    if (author.length) out[@"author"] = author;
+
+    id media = TPIvarDeep(vm, "mediaFragment");
+    id code = nil;
+    if ([media respondsToSelector:@selector(code)]) { @try { code = [media valueForKey:@"code"]; } @catch (__unused id e) {} }
+    if ([code isKindOfClass:[NSString class]] && [code length]) out[@"code"] = code;
+    for (NSString *k in @[@"pk", @"id", @"mediaID"]) {
+        if (out[@"mediaId"] || ![media respondsToSelector:NSSelectorFromString(k)]) continue;
+        id v = nil;
+        @try { v = [media valueForKey:k]; } @catch (__unused id e) {}
+        if ([v isKindOfClass:[NSString class]] && [v length]) out[@"mediaId"] = v;
+    }
+    if (!out[@"mediaId"] && vm) {
+        Ivar iv = TPFindIvar(vm, "mediaIdForLogging");
+        NSString *mid = iv ? TPSwiftString((const char *)(__bridge void *)vm + ivar_getOffset(iv)) : nil;
+        if (mid.length) out[@"mediaId"] = mid;
+    }
+    return out;
+}
+
+static NSString *TPShortcodeFromMediaPK(NSString *pk) {
+    if (!pk.length) return nil;
+    pk = [[pk componentsSeparatedByString:@"_"] firstObject];
+    unsigned long long n = strtoull(pk.UTF8String, NULL, 10);
+    if (!n) return nil;
+    static const char *alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    NSMutableString *s = [NSMutableString string];
+    while (n) { [s insertString:[NSString stringWithFormat:@"%c", alpha[n % 64]] atIndex:0]; n /= 64; }
+    return s;
+}
+
+static void TPNotePostAuthorFromHeader(UIView *contentView) {
+    if (!contentView) return;
+    NSDictionary *info = [TPAuthorInfo postInfoInHeader:contentView];
+    NSString *author = info[@"author"];
+    if (!author.length) return;
+    NSString *code = info[@"code"];
+    NSString *sc = [info[@"mediaId"] length] ? TPShortcodeFromMediaPK(info[@"mediaId"]) : nil;
+    if (!code.length && !sc.length) return;
+    if (!gPostAuthors) gPostAuthors = [NSMutableDictionary dictionary];
+    if (gPostAuthors.count >= 2000) [gPostAuthors removeAllObjects];
+    if (code.length) gPostAuthors[code] = author;
+    if (sc.length) gPostAuthors[sc] = author;
+}
+
++ (NSString *)authorForPostCode:(NSString *)code {
+    return code.length ? gPostAuthors[code] : nil;
+}
+
++ (NSString *)locationForUsername:(NSString *)username {
+    if (!username.length) return nil;
+    TPLoadCache();
+    NSTimeInterval now = [NSDate date].timeIntervalSince1970;
+    __block NSString *loc = nil;
+    [gCache enumerateKeysAndObjectsUsingBlock:^(NSString *pk, NSDictionary *e, BOOL *stop) {
+        if ([e[@"x"] doubleValue] < now || ![e[@"u"] isEqualToString:username]) return;
+        if ([e[@"location"] isKindOfClass:[NSString class]] && [e[@"location"] length]) { loc = e[@"location"]; *stop = YES; }
+    }];
+    return loc;
+}
+
++ (NSString *)usernameForPk:(NSString *)pk {
+    if (!pk.length) return nil;
+    NSString *u = gCache[pk][@"u"] ?: gHeaderNames[pk];
+    return u.length ? u : nil;
+}
+
++ (NSString *)pkForHeader:(UIView *)contentView {
+    return contentView ? TPHeaderPk(contentView) : nil;
+}
+
++ (BOOL)isNewAccountForPk:(NSString *)pk {
+    if (!pk.length) return NO;
+    NSString *joined = gCache[pk][@"joined"];
+    return joined.length ? [self isNewAccount:joined] : NO;
+}
+
 + (void)layoutBadgeInHeader:(UIView *)contentView {
+    TPNotePostAuthorFromHeader(contentView);
     TPAuthorBadgeLabel *badge = objc_getAssociatedObject(contentView, kBadgeKey);
     if (![self enabled]) { badge.hidden = YES; return; }
 
@@ -1485,7 +1823,7 @@ static NSAttributedString *TPBadgeText(NSDictionary *info, UIFont *font, UIColor
         if (w <= 0) { badge.hidden = YES; return; }
         frame = CGRectMake(limit - w, round(top + (bottom - top - h) / 2), w, h);
     } else {
-        NSAttributedString *titleText = TPTitleText(title, 0);
+        NSAttributedString *titleText = TPTitleAttributedText(title, 0);
         CGFloat used = titleText.length ? ceil([titleText boundingRectWithSize:tf.size options:NSStringDrawingUsesLineFragmentOrigin context:nil].size.width) : [title sizeThatFits:tf.size].width;
         if (!(used > 0) || !isfinite(used) || used > tf.size.width) used = tf.size.width;
         CGFloat x = tf.origin.x + used + 6;

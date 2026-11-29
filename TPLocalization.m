@@ -16,17 +16,24 @@ static NSDictionary *TPLocalizationCatalog(void) {
 }
 
 NSString *TPLocalized(NSString *key) {
-    static NSString *const codes[] = { nil, @"en", @"zh-Hant", @"zh-Hans", @"ja", @"ko" };
+    static NSString *const codes[] = { nil, @"en", @"zh-Hant", @"zh-Hans", @"ja", @"ko", @"vi" };
     NSDictionary *catalog = TPLocalizationCatalog();
     NSInteger language = [[TPPrefs defaults] integerForKey:TPKeyLanguage];
     NSString *code;
-    if (language >= 1 && language <= 5) {
+    if (language >= 1 && language <= 6) {
         code = codes[language];
     } else {
         // Resolve on each lookup so choosing Follow System never retains a manual override.
         code = [NSBundle preferredLocalizationsFromArray:catalog[@"localizations"] ?: @[]
             forPreferences:NSLocale.preferredLanguages].firstObject;
-        if (!code) code = catalog[@"developmentRegion"] ?: @"en";
+        BOOL spoken = NO;
+        for (NSString *pref in NSLocale.preferredLanguages) {
+            if (code.length && [code hasPrefix:[pref componentsSeparatedByString:@"-"].firstObject]) {
+                spoken = YES;
+                break;
+            }
+        }
+        if (!spoken) code = catalog[@"developmentRegion"] ?: @"en";
     }
     NSDictionary *table = catalog[@"tables"][code];
     return table[key] ?: key;

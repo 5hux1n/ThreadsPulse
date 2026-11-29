@@ -7,6 +7,7 @@ static unsigned long long gContext;
 static NSArray *gArguments;
 #define TPL(s) (s)
 static void TPDebug(NSString *message) {}
+static void TPCountAds(id items) {}
 
 @interface TPPrefs : NSObject
 + (BOOL)boolForKey:(NSString *)key;

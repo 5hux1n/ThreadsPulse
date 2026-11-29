@@ -1,7 +1,7 @@
 export TARGET := iphone:clang:latest:15.0
 export ARCHS = arm64
 THEOS_PACKAGE_SCHEME ?= rootless
-VERSION ?= 1.31.1+5
+VERSION ?= 1.33.0+2
 BASE_PACKAGE = com.h4x.threadspulse
 ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
 ARCHS = arm64e
@@ -18,9 +18,9 @@ $(TP_LOCALIZATION_HEADER): scripts/generate-localization.py $(TP_LOCALIZATION_SO
 before-all before-ThreadsPulse-all:: $(TP_LOCALIZATION_HEADER)
 
 TWEAK_NAME = ThreadsPulse
-ThreadsPulse_FILES = Tweak.x ThreadsPulseNotifications.x TPLocalization.m TPPrefs.m TPNotificationPrefs.m TPURLCleaner.m TPDownloader.m TPHUD.m TPCapsule.m TPAuthorInfo.m TPAuthorStatsViewController.m TPUI.m TPSettingsViewController.m TPWelcomeViewController.m TPSideloadFix.m TPUpdateChecker.m TPMusicAttachment.m TPMusicCompat.m
+ThreadsPulse_FILES = Tweak.x ThreadsPulseNotifications.x TPLocalization.m TPPrefs.m TPNotificationPrefs.m TPURLCleaner.m TPDownloader.m TPDownloadManager.m TPHUD.m TPCapsule.m TPAuthorInfo.m TPAuthorStatsViewController.m TPUI.m TPSettingsViewController.m TPWelcomeViewController.m TPSideloadFix.m TPUpdateChecker.m TPMusicAttachment.m TPMusicCompat.m
 ThreadsPulse_CFLAGS = -Ivendor/libvpx/include -Ivendor/dav1d/include -fobjc-arc -Wno-deprecated-declarations -Wno-unused-variable
-ThreadsPulse_FRAMEWORKS = UIKit Photos AVFoundation AVKit VideoToolbox CoreMedia UniformTypeIdentifiers SafariServices Security UserNotifications
+ThreadsPulse_FRAMEWORKS = UIKit Photos UserNotifications AVFoundation AVKit VideoToolbox CoreMedia UniformTypeIdentifiers SafariServices Security ImageIO QuickLook
 ThreadsPulse_LDFLAGS = -Lvendor/libvpx/lib -Lvendor/dav1d/lib -lvpx -ldav1d
 ThreadsPulse_LOGOS_DEFAULT_GENERATOR = internal
 ifeq ($(THEOS_PACKAGE_SCHEME),roothide)

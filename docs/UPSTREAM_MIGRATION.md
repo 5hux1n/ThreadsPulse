@@ -583,3 +583,50 @@ Rootless 与 Roothide 已解包复核。两包均包含一个 `ThreadsPulse.dyli
 即使 is_available_for_consumption=false 或 error_code 带有地区错误，只要返回的数据包含可解析的 HTTPS 单文件音频 DASH，仍创建音乐附件并允许播放器尝试播放。原可播放标记与错误码继续保留在诊断中。缺少音源、无效清单或不支持的音源形式仍返回 nil。实际 CDN 是否允许访问由播放器请求结果决定。
 
 新增回归用例覆盖 false 标记但带有效音源、地区错误且带有效音源、无音源地区拒绝三种情况。此前文档中将拒绝标记作为解析硬条件的说明由本节更正。版本使用 +5，避免覆盖已存在的 +4 包。真机播放、CDN 接受状态仍待验证。
+
+## 14. 迁移到 v1.33.0（1.33.0+1）
+
+2026-11-28。以工作区上游快照 `../ThreadsPulse1.33.0/`（`TPVersion.h` = `1.33.0`）为主体，重放 `1.31.1+5` 的全部本地兼容修复，本地测试版本为 **1.33.0+1**。
+
+### 14.1 上游 v1.31.1 → v1.33.0 主要变化
+
+- 新增下载管理器（`TPDownloadManager.h/.m`）、整串帖子批量下载（`ThreadBatchDownload`）、封面图保存、文件命名格式、下载记录/本地副本保留及重复下载提示。
+- 新增内容过滤（关键词/新账号隐藏与统计）、关闭音乐自动播放（`IGAudioPlayer`）、静音下拉刷新音效（`AudioServices`）、隐藏更多推荐/关注弹窗、帖子“看更多/看更少”隐藏、回复间同步广告拦截（`BCNPermalinkAdsSynchronousInsertionInterceptor`）、设置页搜索及设置导入导出（含作者缓存）。
+- 新增越南语（`vi.lproj`），翻译扩展至 6 语 × 560 键（含本仓 2 个自定义键共 6 × 562 键）。
+- 上游已在 `Tweak.x`（`TPIsaInFamily`）与 `TPAuthorInfo.m`（`TPIsImageClass`）使用 `dladdr` 替代 `objc_copyClassList`，等价解决 iOS 16 枚举崩溃；并移除了旧版 2x 滑动锁定按钮（`gTPLockButton`）。
+
+### 14.2 差异总账处置（F01–F14 / B01–B02）
+
+| 指南项 | 处置与核对依据 |
+| --- | --- |
+| F01 广告 | **保留**：410 `validationResultString:` 回调与 `IGAdInsertionHandler` 共同投放入口均保留，并接入 1.33.0 的 `TPCountAds` / `recordBlockedAds:` 统计；同时保留上游新增的回复间同步广告拦截器。 |
+| F02 复制与剪贴簿 | **保留**：保留 `UIPasteboard setItems:options:` 与 `_UIConcretePasteboard` 去追踪入口及 `gTPOwnPasteboardChange` 同步。 |
+| F03 外链 | **保留**：保留旧模块 `_TtC14BCNLinkHandler18BCNLinkHandlerImpl` 双签名及新版 `_TtC20BCNLinkHandlerPlugin18BCNLinkHandlerImpl`。 |
+| F04 首页 | **保留**：保留 `BCNRootViewController` warm-start、旧 Home 点击/长按及 `IGRefreshControl` 下拉刷新拦截；保留上游 `LegacyTabFallback` 与 Lucent 路径。 |
+| F05 固定底栏 | **保留**：保留 `LegacyPinTabBar` 双 selector gate 与原 Lucent `PinTabBar` 路径。 |
+| F06 已读眼睛 | **保留**：保留 `TPHoldMessageUntilSeen`、旧发送服务 `_TtC25BCNSlideMDCoreSendService25BCNSlideMDCoreSendService`、旧 payload init、截图保护眼睛图标与 `UINavigationItem` fallback 接入。 |
+| F07 防撤回 | **保留**：保留 `TPFilterUnsentCommands` 与 `MDCoreDeleteMessageDeltaApplicator` 直达入口。 |
+| F08 音乐 | **保留**：保留 410 `MusicCompat`（含 1.31.1+5 可播放标记更正）、`TPMusicAttachment.*` / `TPMusicCompat.*` 与 `AVKit`；与上游新增的 `IGAudioPlayer` 音乐防自动播放互不冲突。 |
+| F09 作者资料 | **保留 + 上游等价覆盖**：`objc_copyClassList` 防崩改用上游 1.33.0 的 `TPIsImageClass` / `TPIsaInFamily`（等价覆盖）；保留 410 `BKDataFetchGraphQL` 回退、有类型回调、原生年月/编号补缺、v5 缓存、`extraHeaderHeightForPk:` 与 `IGListAdapter` 行高/pk 绑定（与上游 1.33.0 内容过滤并存）。 |
+| F10 全屏下载 | **保留**：保留 `TPLBLongPressHandler` 整 cell 长按、`didMoveToWindow` 接入、30fps follower、close/more 缓存，并在菜单中兼容上游新增的 `TPManagerMenuItem()`。 |
+| F11 iOS 15 | **保留**：`TPDownloader.m` 保留 `VTPixelTransferSession` 的 `@available(iOS 16.0, *)` 保护与降级。 |
+| F12 截图隐藏 | **保留**：`TPUI.*`、`TPCapsule.m`、设置页 `Pulse` 按钮及聊天室眼睛均继续使用 `TPSetCaptureProtectedContent`；上游 1.33.0 已移除 2x 滑动锁定按钮，不再保留对应补丁。 |
+| F13 语言与署名 | **保留并升级 6 语**：同步 1.33.0 的 6 语表（含 `vi.lproj`），每语保留 2 个自定义键（6 × 562 = 3372 项，内嵌 payload 152,479 字节，SHA256 `38b0c3b805fe0c3fabdb4e83337e2b30454e67fb33d1b986f65790d190ab35ba`）；`TPLocalization.m` 适配 0–6 索引与上游 `spoken` 系统语言判定；`TPSettingsViewController.m` 保留二改署名并在 `isSearching` 时隐藏。 |
+| F14 通知 | **保留**：`ThreadsPulseNotifications.x`、`TPNotificationPrefs.*`、`TPPrefs.m` 同步点与 `Tweak.x` `%ctor` 首句 `Threads` 进程边界检查（置于 `runPendingCacheClear` 与 `TPSideloadFixInstall` 之前）全部保留。 |
+| B01–B02 构建 | **保留并同步依赖**：`Makefile` 加入 `TPDownloadManager.m` 及 `ImageIO`/`QuickLook` 框架，继续单 dylib 内嵌 6 语资源、双切片 libvpx/dav1d、双进程 Filter 与 Rootless/Roothide 双包输出。 |
+
+### 14.3 本机验证与交付包（1.33.0+1）
+
+- 七组本机回归测试（`test-ad-delivery.sh`、`test-author-info.sh`、`test-capture-protection.sh`、`test-localization.sh`、`test-music-attachment.sh`、`test-notification-localization.sh`、`test-pin-tab-bar.sh`）**全部通过**。
+- `bash scripts/build-local.sh` 与 `python3 scripts/verify-packages.py` **全部通过**（架构、iOS 15、布局、版本、双切片解码库、兼容入口、内嵌 6 语目录、ldid 页哈希、双进程 Filter）。
+
+| 包 | 字节数 | SHA256 |
+| --- | ---: | --- |
+| `dist/ThreadsPulse_1.33.0+1_arm64.deb` | 802636 | `6920386e5f5927e91244bb5f1be05232378693b5173c250bbfe9ddc354fb4b09` |
+| `dist/ThreadsPulse_1.33.0+1_arm64e.deb` | 805010 | `e9587e9b0c2327596021c0e8cd751d9ee2796bec96dcf231f85bf56263bfd260` |
+
+> 完整真机矩阵（410/456+）、真实推送通知正文复用、系统截图/录屏与 GitHub Actions 仍待设备端实测验证。
+
+### 14.4 恢复旧版 2x 滑动锁定按钮（1.33.0+2）
+
+上游在 1.33.0 移除“滑动锁定 2 倍速”是因为新版 Threads 客户端已内置该功能，但旧版（如 410）并未内置。+2 完整恢复 `TPKeySwipeLockSpeed`（`tp_swipe_lock_speed`，默认开启，且不再在 `%ctor` 中清理）、设置页 `Player` 开关、6 语本地化词条（6 × 568 键，内嵌 payload 154,386 字节，SHA256 `623b8c91647fa576bac289c25a9f046dca8248d930add1a60e1a53a231905496`），以及 `Tweak.x` 中接入 F12 `TPSetCaptureProtectedContent` 截图保护的 2x 锁定按钮与 `IGFNFVideoPlayer` / `UIWindow sendEvent:` 手势链（并与 1.33.0 的 `TPKeyNoMusicAutoplay` 点击判定共存）。
