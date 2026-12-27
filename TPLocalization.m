@@ -16,11 +16,11 @@ static NSDictionary *TPLocalizationCatalog(void) {
 }
 
 NSString *TPLocalized(NSString *key) {
-    static NSString *const codes[] = { nil, @"en", @"zh-Hant", @"zh-Hans", @"ja", @"ko", @"vi" };
+    static NSString *const codes[] = { nil, @"en", @"zh-Hant", @"zh-Hans", @"ja", @"ko", @"vi", @"ru", @"ar" };
     NSDictionary *catalog = TPLocalizationCatalog();
     NSInteger language = [[TPPrefs defaults] integerForKey:TPKeyLanguage];
     NSString *code;
-    if (language >= 1 && language <= 6) {
+    if (language >= 1 && language <= 8) {
         code = codes[language];
     } else {
         // Resolve on each lookup so choosing Follow System never retains a manual override.

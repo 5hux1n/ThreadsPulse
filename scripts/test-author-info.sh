@@ -26,8 +26,8 @@ prefix = '''#import <Foundation/Foundation.h>
 @interface UIImage : NSObject @end
 @implementation UIImage @end
 '''
-body = section("static BOOL TPHasAuthorDetails(", "static void TPLoadCache(")
-body += section("static BOOL TPIsNewAccountAtDate(", "+ (BOOL)isNewAccount:")
+body = section("static BOOL TPHasAuthorDetails(", "static BOOL TPEntryValid(")
+body += section("static NSString *TPPlainDigits(", "+ (BOOL)isNewAccount:")
 body += section("static BOOL TPSkipClass(", "static BOOL TPLooksRateLimited(")
 Path(sys.argv[2]).write_text(prefix + body + '\n#include "author-info.m"\n')
 PY

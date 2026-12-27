@@ -9,8 +9,12 @@ mkdir -p "$temp_dir/stub-inc/UIKit"
 cat > "$temp_dir/stub-inc/UIKit/UIKit.h" <<'HDR'
 #import <Foundation/Foundation.h>
 typedef double CGFloat;
-@interface UIView : NSObject
-@end
+typedef CGFloat UIFontWeight;
+@interface UIView : NSObject @end
+@interface UIViewController : NSObject @end
+@interface UICollectionView : UIView @end
+@interface UIFont : NSObject @end
+@interface UIFontDescriptor : NSObject @end
 HDR
 cat > "$temp_dir/author-stub.m" <<'OBJC'
 #import <Foundation/Foundation.h>
@@ -21,6 +25,12 @@ cat > "$temp_dir/author-stub.m" <<'OBJC'
 @implementation TPAuthorInfo
 + (NSDictionary *)exportCache { return @{}; }
 + (NSInteger)importCache:(NSDictionary *)entries { return 0; }
+@end
+@interface TPFont : NSObject
++ (BOOL)hasCustomEntry:(NSString *)entry;
+@end
+@implementation TPFont
++ (BOOL)hasCustomEntry:(NSString *)entry { return NO; }
 @end
 OBJC
 xcrun --sdk macosx clang -fobjc-arc -DTP_NOTIFICATION_PREFS_TESTING=1 -framework Foundation \

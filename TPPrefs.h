@@ -11,6 +11,7 @@ extern NSString *const TPKeyVideoFormat;    // 0 keep HDR, 1 compatible (H.264 S
 extern NSString *const TPKeySaveToAlbum;
 extern NSString *const TPKeyKeepDownloadCopies;
 extern NSString *const TPKeyThreadDownloadBtn;
+extern NSString *const TPKeyDownloadPostOnly;
 extern NSString *const TPKeyHideInCaptures;
 extern NSString *const TPKeySwipeLockSpeed;
 extern NSString *const TPKeyAuthorInfo;
@@ -18,6 +19,7 @@ extern NSString *const TPKeyAuthorLocation;
 extern NSString *const TPKeyAuthorJoined;
 extern NSString *const TPKeyAuthorNewBadge;
 extern NSString *const TPKeyAuthorOwnLine;
+extern NSString *const TPKeyAuthorOutline;   // outline capsule around Author Info (on by default; off: plain text after "·")
 extern NSString *const TPKeyAuthorJoinNumber;
 extern NSString *const TPKeyAuthorDefaultName;
 extern NSString *const TPKeyClipboardLinks;
@@ -41,10 +43,14 @@ extern NSString *const TPKeySeenOnReply;
 extern NSString *const TPKeyHomeLongPress;
 extern NSString *const TPKeyAutoUpdateCheck;
 extern NSString *const TPKeyTheme;
-extern NSString *const TPKeyLanguage;   // 0 follow system · 1 English · 2 繁體中文 · 3 简体中文 · 4 日本語 · 5 한국어
+extern NSString *const TPKeyLanguage;   // 0 follow system · 1 English · 2 繁體中文 · 3 简体中文 · 4 日本語 · 5 한국어 · 6 Tiếng Việt · 7 Русский · 8 العربية
 extern NSString *const TPKeySideloadFix;
 extern NSString *const TPKeyCopyProfile;
 extern NSString *const TPKeyPinTabBar;
+extern NSString *const TPKeyGlass;           // iOS 18 and earlier: glass tab bar and floating + button
+extern NSString *const TPKeySkipLaunchAnimation;
+extern NSString *const TPKeyShowVideoTime;
+extern NSString *const TPKeyVideoTimeStyle;  // 0 left "0:12 / 1:30", 1 right, 2 remaining (right), 3 split
 extern NSString *const TPKeyKeepFeed;
 extern NSString *const TPKeyNoPullRefresh;
 extern NSString *const TPKeyMuteRefreshSound;
@@ -72,6 +78,9 @@ extern NSString *const TPKeyTimeSeparator;   // 0 " · ", 1 " - ", 2 " | ", 3 sp
 extern NSString *const TPKeyTimeYear;        // 0 never, 1 only for earlier years, 2 always
 extern NSString *const TPKeyTimeSeconds;
 extern NSString *const TPKeyTimeWeekdayFull;   // "星期六" instead of "週六"
+extern NSString *const TPKeyFontScale;       // text size in percent, 80–130 (applies after relaunch)
+extern NSString *const TPKeyFontEntry;       // imported font entry id, "" = an iOS family or the system font
+extern NSString *const TPKeyFontFamily;      // custom font family name, "" = system font (applies after relaunch)
 
 // Posted after setBool:/setInteger:, with userInfo @{ @"key": key }.
 extern NSString *const TPPrefsDidChangeNotification;
@@ -86,6 +95,8 @@ extern NSString *const TPPrefsDidChangeNotification;
 // Muted rules (keywords, @authors, /regex/). Rules are separated by "," "，" "、" or new lines, except
 // that a /regex/ runs to its closing slash, so a regex may contain commas.
 + (NSArray<NSString *> *)parseMutedRules:(NSString *)raw;
+// Whether a rule is written as a /regex/ but can't be used as one.
++ (BOOL)isInvalidRegexRule:(NSString *)rule;
 // Rules whose time limit has passed are left out (and forgotten on the next save).
 + (NSArray<NSString *> *)mutedRules;
 + (void)setMutedRules:(NSArray<NSString *> *)rules;
@@ -113,7 +124,6 @@ extern NSString *const TPPrefsDidChangeNotification;
 
 + (NSData *)exportJSONData;
 // Returns how many settings were applied (-1: not a settings file). Muted rules and cached
-// authors in the file are merged in; their counts come back in *extra, if given.
-+ (NSInteger)importJSONData:(NSData *)data;
+// authors in the file are merged in; their counts come back in *rules and *authors, if given.
 + (NSInteger)importJSONData:(NSData *)data mutedRules:(NSInteger *)rules authors:(NSInteger *)authors;
 @end

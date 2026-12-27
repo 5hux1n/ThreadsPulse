@@ -83,6 +83,7 @@ for arch in ('arm64', 'arm64e'):
         assert version.encode() + b'\0' in binary
         for marker in (
             b'_TtC21BCNFeedNestedPostCell34BCNFeedDeletedQuotedAttachmentCell',
+            b'_TtC11BCNLightbox28BCNLightboxVideoControlsView',
             b'text_app_music_info',
             b'moveDownTabBarToOffset:percentTransitioned:',
             b'setBarButtonAlpha:',

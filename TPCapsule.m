@@ -17,7 +17,7 @@ static UIColor *TPMuted(void) { return [UIColor colorWithRed:0.557 green:0.557 b
     UILabel *_pillLabel;
     UIActivityIndicatorView *_spinner;
     UIImageView *_mark;
-    UIView *_card, *_cardContent;
+    UIView *_card;
     CGRect _cancelRect, _cancelAllRect;
     NSString *_title, *_speed, *_detail;
     NSArray<NSDictionary *> *_rows;
@@ -62,18 +62,28 @@ static void TPLayoutCapsules(BOOL animated) {
     });
 }
 
++ (BOOL)anyWorking {
+    for (TPCapsule *c in sCapsules) if (!c->_finished) return YES;
+    return NO;
+}
+
 + (instancetype)showWithTitle:(NSString *)title cancel:(void (^)(void))cancel {
     TPCapsule *c = [TPCapsule new];
     c->_cancel = [cancel copy];
     c->_title = title;
-    c->_progress = 0;
     dispatch_async(dispatch_get_main_queue(), ^{ [c build]; });
     return c;
 }
 
 - (void)build {
+    if (_pill || _gone) return;
     UIWindow *win = TPKeyWindow();
-    if (!win || _gone) return;
+    if (!win) {
+        // Threads isn't in front yet, e.g. right after iOS asked for access to Photos: try again shortly.
+        __weak typeof(self) weak = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [weak build]; });
+        return;
+    }
     if (!sCapsules) sCapsules = [NSMutableArray array];
 
     _pill = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 120, kPillH)];
@@ -117,6 +127,7 @@ static void TPLayoutCapsules(BOOL animated) {
     TPSetCaptureProtectedContent(_pillContent, _pill);
 
     [sCapsules addObject:self];
+    if (_progress < 0) [_spinner startAnimating];   // set before the pill could be shown
     [self refreshPill];
     TPLayoutCapsules(NO);
     [win addSubview:_pill];
@@ -312,9 +323,8 @@ static void TPLayoutCapsules(BOOL animated) {
     }
     y += 40;
 
-    CGFloat h = y;
     CGRect f = _card.frame;
-    f.size = CGSizeMake(kCardW, h);
+    f.size = CGSizeMake(kCardW, y);
     _card.frame = f;
     content.frame = _card.bounds;
     TPSetCaptureProtectedContent(content, _card);
@@ -353,8 +363,10 @@ static void TPLayoutCapsules(BOOL animated) {
 
 - (void)finishWithSymbol:(NSString *)symbol color:(UIColor *)color message:(NSString *)message hold:(NSTimeInterval)hold {
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (self->_finished || !self->_pill) return;
+        if (self->_finished) return;
+        if (!self->_pill && TPKeyWindow()) [self build];
         self->_finished = YES;
+        if (!self->_pill) { self->_gone = YES; return; }   // never shown: nothing to finish
         if (self->_card) { UIView *c = self->_card; self->_card = nil; self->_expanded = NO; [c removeFromSuperview]; }
         [self->_spinner stopAnimating];
         self->_mark.image = [UIImage systemImageNamed:symbol withConfiguration:

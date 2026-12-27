@@ -31,12 +31,14 @@ for invalid in (
     else:
         raise AssertionError(f'Unsupported or incomplete .strings accepted: {invalid}')
 expected_hashes = {
-    'en': '6a383e317b4bc31f19d2c2018e8a0592c9bd6c0f6e758c2968338149ed266392',
-    'ja': '925cbe8c19ab04af686f41c34c9ba614747cb5ec28a30d4bdbc7d5ef9375c33d',
-    'ko': 'f2aa8fb44295d6ae20e609e4974cb4201851fa46d5232da81a9641b507b8e9c9',
-    'vi': '9196cba020d9b828d5ec954467f6320c5392faf93cfd58efe2add57e82d19de8',
-    'zh-Hans': '8d257da5a240c1e375d285aba7fc634cc03ad8df824dca789a6566fd6ba580fa',
-    'zh-Hant': 'f20341cafae86298b0d82a8d4f9cfb5807f34d37b7e98891fc3275a7c31c71be',
+    'ar': '1a6f408c9a8fa4c848dc88e53fe90d75b91d484945619df144f2de3685e1476d',
+    'en': '285d50a86ce41dc42a42fba9500d085321909487b7456693fa13bfea8d802bc4',
+    'ja': '1f19a0ec1271d605cf1480d075eb3122d440390f7ef3964f4d666c401f159d97',
+    'ko': '9d078ef282e4c74026ed37ae73cbbba4f7e8426598dc160751984830f53f6e47',
+    'ru': '54b7e3551abec1b7bb0c0b74a3fcf03161a0f151dea79db9f5da45e63a7b74fd',
+    'vi': 'e1e3b70c0fe7c42f82d5f2a78a7120968f021a07e11c9a8503b393e9b0063713',
+    'zh-Hans': 'e245a53b322ceb71031f35f835f7acb16efc97934de35c3f4cf700b230664b1c',
+    'zh-Hant': 'd111aa32df1bbc36e7ff8495bab4fca8c374e21be7a005a024550dfab304fb20',
 }
 tables = {}
 for code, expected_hash in expected_hashes.items():
@@ -48,23 +50,23 @@ for code, expected_hash in expected_hashes.items():
     assert parse_strings(source.read_text(), source) == tables[code], f'{code}: Python/plutil mismatch'
 header = root / '.generated/TPLocalizationData.h'
 payload = bytes(int(value, 16) for value in re.findall(r'0x([0-9a-f]{2})', header.read_text()))
-assert len(payload) == 154386
-assert hashlib.sha256(payload).hexdigest() == '623b8c91647fa576bac289c25a9f046dca8248d930add1a60e1a53a231905496', 'Payload changed when removing plutil dependency'
+assert len(payload) == 281971
+assert hashlib.sha256(payload).hexdigest() == '8ddbb4490931f642f8560f1d01cae8e4aabfb488dc29d5622e7911d11439efad', 'Payload changed when removing plutil dependency'
 catalog = plistlib.loads(payload)
 assert catalog['tables'] == tables, 'Embedded tables must match every source key and value'
 assert catalog['developmentRegion'] == 'en'
-assert catalog['localizations'] == ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'vi']
+assert catalog['localizations'] == ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'vi', 'ru', 'ar']
 assert not list((root / 'layout').rglob('*.bundle')), 'No external localization bundle may be packaged'
 before = header.stat().st_mtime_ns
 subprocess.run([sys.executable, str(root / 'scripts/generate-localization.py'),
                 '--source', str(root / 'resources/localization'), '--output', str(header)], check=True)
 assert header.stat().st_mtime_ns == before, 'Unchanged translations must not trigger a rebuild'
 Path(sys.argv[2]).write_bytes(plistlib.dumps(tables))
-print(f'localization source preservation: PASS (6 x 568 entries; {len(payload)} embedded bytes)')
+print(f'localization source preservation: PASS (8 x 639 entries; {len(payload)} embedded bytes)')
 PY
 xcrun --sdk macosx clang -fobjc-arc -fblocks -framework Foundation -I "$root" \
     "$root/TPLocalization.m" "$root/tests/localization.m" -o "$temp_dir/localization"
-for pair in en:en zh-CN:zh-Hans zh-SG:zh-Hans zh-TW:zh-Hant zh-HK:zh-Hant zh-Hans:zh-Hans zh-Hant:zh-Hant ja:ja ko:ko vi:vi fr:en; do
+for pair in en:en zh-CN:zh-Hans zh-SG:zh-Hans zh-TW:zh-Hant zh-HK:zh-Hant zh-Hans:zh-Hans zh-Hant:zh-Hant ja:ja ko:ko vi:vi ru:ru ar:ar fr:en; do
     language=${pair%%:*}
     table=${pair#*:}
     TP_TEST_SYSTEM_TABLE="$table" "$temp_dir/localization" "$temp_dir/source-tables.plist" -AppleLanguages "(\"$language\")"

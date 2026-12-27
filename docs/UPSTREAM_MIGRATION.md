@@ -630,3 +630,48 @@ Rootless 与 Roothide 已解包复核。两包均包含一个 `ThreadsPulse.dyli
 ### 14.4 恢复旧版 2x 滑动锁定按钮（1.33.0+2）
 
 上游在 1.33.0 移除“滑动锁定 2 倍速”是因为新版 Threads 客户端已内置该功能，但旧版（如 410）并未内置。+2 完整恢复 `TPKeySwipeLockSpeed`（`tp_swipe_lock_speed`，默认开启，且不再在 `%ctor` 中清理）、设置页 `Player` 开关、6 语本地化词条（6 × 568 键，内嵌 payload 154,386 字节，SHA256 `623b8c91647fa576bac289c25a9f046dca8248d930add1a60e1a53a231905496`），以及 `Tweak.x` 中接入 F12 `TPSetCaptureProtectedContent` 截图保护的 2x 锁定按钮与 `IGFNFVideoPlayer` / `UIWindow sendEvent:` 手势链（并与 1.33.0 的 `TPKeyNoMusicAutoplay` 点击判定共存）。
+
+## 15. 迁移到 v1.36.0（1.36.0+1）
+
+2026-12-27。以上游 `https://github.com/mumuisdog/ThreadsPulse` tag `v1.36.0`（commit `1f770f7`）为主体，以 `1.33.0` 为三方合并基线，重放 `1.33.0+2` 的全部本地兼容修复，本地测试版本为 **1.36.0+1**。
+
+### 15.1 上游 v1.33.0 → v1.36.0 主要变化
+
+- 新增玻璃底栏与悬浮按钮效果（`TPGlass.h` / `TPGlass.x` / `TPGlassMesh.h`，iOS 18 及以下）、自定义字体替换与缩放（`TPFont.h/.m` + `CoreText`）、运行/崩溃诊断日志（`TPLog.h/.m`）。
+- 新增视频进度条时间显示（`TPKeyShowVideoTime` / `TPKeyVideoTimeStyle`）、跳过启动动画（`TPKeySkipLaunchAnimation`）、仅下载主帖（`TPKeyDownloadPostOnly`）、作者信息描边（`TPKeyAuthorOutline`）、分享卡片作者信息行高适配及发帖页隐藏自身作者信息行。
+- `TPAuthorInfo` 缓存迁移至独立 `AuthorCache.plist`，新增小时/日请求配额、过期后先展示再刷新（stale-while-revalidate）、后台解析队列（`TPParseQueue()`）及阿拉伯语/俄语/越南语月份解析。
+- 本地化新增俄语（`ru.lproj`）与阿拉伯语（`ar.lproj`），扩展至 8 语 × 631 键（含本仓 8 个自定义键共 8 × 639 = 5,112 项）。
+
+### 15.2 差异总账处置（F01–F14 / B01–B02）
+
+| 指南项 | 处置与核对依据 |
+| --- | --- |
+| F01–F04 | **保留**：410 广告双入口、concrete pasteboard 去追踪、旧版外链模块、旧 Home 点击/长按/warm-start/下拉刷新拦截全部保留。 |
+| F05 固定底栏 | **保留并兼容 `TPGlass.x`**：`Tweak.x` 保留 `LegacyPinTabBar` 双 selector gate（含 `setBarButtonAlpha:` 兼容）；同时纳入上游 `TPGlass.x` 玻璃底栏与 pinned 补位，并在 `TPGlass.x` `%ctor` 首句加入 `Threads` 进程隔离检查。 |
+| F06–F08 | **保留**：已读眼睛与旧发送链、防撤回直达入口、410 音乐附件兼容（`MusicCompat`、`TPMusicAttachment.*` / `TPMusicCompat.*`、`AVKit`）与 2x 滑动锁定按钮（`TPKeySwipeLockSpeed` + `kTPPlayerViewKey` 反向弱引用）全部保留。 |
+| F09 作者资料 | **保留并融合 1.36.0 调度/缓存**：保留 410 `BKDataFetchGraphQL` 回退、有类型回调（不恢复 `TPCollectArgs`）、`TPHeaderJoinInfo` 原生年月/编号补缺、v5 缓存迁移、`extraHeaderHeightForPk:`、`kTPHeaderPksKey`、`TPAuthorHeaderView`、`TPIsNewAccountAtDate` 及 `$__lazy_storage_$_titleLabel`；同时融合上游独立缓存文件、小时/日配额、后台解析队列、发帖页与分享卡片支持。 |
+| F10–F12 | **保留**：全屏整 cell 长按下载（适配 1.36.0 `TPWeakBox` `kTPLBHostKey`）、`TPDownloader.m` iOS 15 `VTPixelTransferSession` 保护、`TPSetCaptureProtectedContent` 截图隐藏全部保留。 |
+| F13 语言与署名 | **保留并升级 8 语**：同步 1.36.0 的 8 语表（新增 `ru.lproj` / `ar.lproj`），每语保留 8 个自定义键（8 × 639 = 5,112 项，内嵌 payload 281,971 字节，SHA256 `8ddbb4490931f642f8560f1d01cae8e4aabfb488dc29d5622e7911d11439efad`）；`TPLocalization.m` 支持 0–8 语言索引；`TPSettingsViewController.m` 保留二改署名链接。 |
+| F14 通知 | **保留**：`ThreadsPulseNotifications.x`、`TPNotificationPrefs.*`、`TPPrefs.m` 同步点与 `Tweak.x` / `TPGlass.x` `%ctor` 首句 `Threads` 进程边界检查全部保留。 |
+| B01–B02 构建 | **保留并同步依赖**：`Makefile` 加入 `TPLog.m`、`TPFont.m`、`TPGlass.x` 与 `CoreText` 框架，继续单 dylib 内嵌 8 语资源、双切片 `libvpx`/`dav1d`、双进程 Filter 与 Rootless/Roothide 双包输出。 |
+
+### 15.3 本机验证与交付包（1.36.0+1）
+
+- 七组本机回归测试（`test-ad-delivery.sh`、`test-author-info.sh`、`test-capture-protection.sh`、`test-localization.sh`、`test-music-attachment.sh`、`test-notification-localization.sh`、`test-pin-tab-bar.sh`）**全部通过**。
+- `bash scripts/build-local.sh` 与 `python3 scripts/verify-packages.py` **全部通过**。
+
+| 包 | 大小 | SHA256 |
+| --- | ---: | --- |
+| `dist/ThreadsPulse_1.36.0+1_arm64.deb` | 886K | `36febee6c826b7ee672e4060a09ab492583e0a0c665cd574bfcfe47910edf604` |
+| `dist/ThreadsPulse_1.36.0+1_arm64e.deb` | 889K | `a53fd18cdeed0295963c5d6c5debda41ef81ef4cfe15af767497d2636b4de406` |
+
+### 15.4 修复 Threads 410 播放器显示时间不生效（1.36.0+2）
+
+上游 1.36.0 的「显示视频时间」（`TPKeyShowVideoTime`）仅 hook 了新版控制条类 `_TtC20BCNVideoControlsView20BCNVideoControlsView`。通过解析本地解密版 Threads 410 二进制确认，410 中不存在该类，其全屏播放器控制条类名为 `_TtC11BCNLightbox28BCNLightboxVideoControlsView`，且 ObjC 属性（`progress` / `totalDuration` / `elapsedDuration` / `remainingDuration`）与 ivar（`scrubberView` / `timeElapsedLabel` / `timeRemainingLabel`）与 456+ 完全一致，由 `BCNLightboxVideoCell -videoView:didUpdatePlaybackStatus:` 每帧写入。
+
++2 在 `Tweak.x` 的 `%group VideoSettings` 中补充 `_TtC11BCNLightbox28BCNLightboxVideoControlsView` 的 `didMoveToWindow` / `layoutSubviews` hook 与 `elapsedDuration` 兜底，并在 `scripts/verify-packages.py` 加入该类标记校验。
+
+| 包 | 大小 | SHA256 |
+| --- | ---: | --- |
+| `dist/ThreadsPulse_1.36.0+2_arm64.deb` | 886K | `11eab7eec4c1cec04ae0aa3c28aa290d6f8bc87173bc08489aedd73ceaeaa879` |
+| `dist/ThreadsPulse_1.36.0+2_arm64e.deb` | 890K | `efedabf64ee384c87cbf5f614d5c48f303c8334667b934ca1b05287719c96aee` |

@@ -45,6 +45,7 @@
 /* - 操作提示 */
 "Blocked an ad request" = "拦截广告请求";
 "Dropped sponsored items" = "丢弃广告项目";
+"Hid a sponsored post" = "已隐藏一则赞助帖子";
 "Blocked ad insertion" = "拦截广告插入";
 "Cleaned tracking from copied link" = "已清除复制链接的跟踪参数";
 "Screenshot detection blocked" = "已拦截截屏检测";
@@ -57,6 +58,8 @@
 "Video Downloads" = "视频";
 "Photo Downloads" = "图片";
 "Download Button" = "下载按钮";
+"Only on Post Pages" = "仅在帖子页面显示";
+"Hides the download button in feeds and on profiles; it appears after you open a post" = "首页和个人资料不显示下载按钮，点进帖子后才会出现";
 "Shows a download button on posts. Tap to download all photos and videos; long-press to download only photos or only videos." = "点击下载全部图片与视频，长按可选择仅下载图片或视频";
 "Save to \"Threads\" Album" = "保存至“Threads”相册";
 "Downloaded items are also added to a \"Threads\" album in Photos. Full Photos access is required the first time." = "下载项目将同步加入“Threads”相册，首次使用需授予照片“完全访问权限”";
@@ -132,10 +135,6 @@
 /* - 操作提示 */
 "Playback allowed" = "已允许播放";
 "Autoplay blocked" = "已拦截自动播放";
-"Tap: no video player found" = "点击：找不到视频播放器";
-"Tap: replaying video" = "点击：重新播放视频";
-"Tap: video is playing" = "点击：视频已开始播放";
-"Tap: video still not playing" = "点击：视频还是没有播放";
 
 /* 首页动态 */
 
@@ -189,12 +188,12 @@
 "Adds a line under the name so the info always shows in full. When off, it sits next to the name and is shortened or hidden if there isn't enough room." = "开启：放在名称下方一行，完整显示\n关闭：放在名称旁，空间不足时精简或隐藏";
 "Read Status & Cache" = "读取状态与缓存";
 "See how many authors are cached and whether reading is paused, or clear the cache." = "查看缓存数量与读取状态，也可清除缓存";
-"To avoid limits from Threads, authors are read one at a time and cached for up to 21 days, pausing for 1 hour when needed. Layout changes apply as you scroll." = "为避免被 Threads 限制，作者信息会逐一读取并缓存最多 21 天，必要时自动暂停 1 小时。布局设置会在滚动时应用。";
+"To avoid limits from Threads, authors are read one at a time and cached for up to 60 days, pausing for 1 hour when needed. Layout changes apply as you scroll." = "为避免被 Threads 限制，作者信息会逐一读取并缓存最多 60 天，必要时自动暂停 1 小时。布局设置会在滚动时应用。";
 
 /* - 操作提示 */
 "Not shared" = "未分享";
 "%lu authors · %lu countries or regions" = "%lu 位作者 · %lu 个国家或地区";
-"Counts the authors currently cached (kept for up to 21 days)." = "统计范围为目前缓存中的作者（最多保留 21 天）。";
+"Counts the authors currently cached (kept for up to 60 days)." = "统计范围为目前缓存中的作者（最多保留 60 天）。";
 "No author info yet. Browse the feed and it will appear here." = "尚无作者信息，浏览动态后就会显示在这里。";
 "Tap an author to open their profile." = "点击作者即可打开其个人主页。";
 "User ID" = "用户 ID";
@@ -296,6 +295,10 @@
 "Post Time Format" = "帖子时间格式";
 "Keep Tab Bar Visible" = "固定底部标签栏";
 "Scrolling won't hide the tab bar at the bottom; it always stays on screen" = "滑动时底部标签栏不会自动隐藏";
+"Liquid Glass Tab Bar" = "液态玻璃底部标签栏";
+"Makes the tab bar and the floating + button see-through, like on iOS 26" = "底部标签栏和浮动的“＋”按钮改为透明玻璃，类似 iOS 26";
+"Skip Launch Animation" = "跳过启动动画";
+"Hide the Threads logo animation when the app opens" = "打开 App 时不显示 Threads 标志动画";
 "Copy Profile Info" = "复制个人主页信息";
 "On a profile, long-press the name, username, bio or profile picture to copy the name, username or bio" = "在个人主页长按姓名、用户名、个人简介或头像，即可复制相关信息";
 "Long-Press Home Tab for Settings" = "长按首页标签打开设置";
@@ -328,7 +331,7 @@
 /* - 设置页选项 */
 "Advanced" = "高级";
 "Debug Hints" = "调试提示";
-"Turn on when a feature stops working. Hints show which features are active, to help report problems." = "功能异常时开启，界面会显示各功能的运行状态，方便反馈问题";
+"Turn on when a feature stops working. Hints show which features are active, to help report problems." = "功能异常时开启，界面会显示各功能的运行状态，并记录在“关于”的调试记录，方便反馈问题";
 "Analytics Log" = "分析数据上报记录";
 "Shows the usage data Threads collects and what it contains. The log never leaves your device" = "显示 Threads 收集的使用记录与内容，记录不会离开你的手机";
 "Welcome Screen" = "欢迎界面";
@@ -391,12 +394,7 @@
 "ThreadsPulse is installed and running" = "插件已安装并开始运行";
 "What's New" = "新功能介绍";
 "See what's new in this version" = "查看此版本的新功能";
-"What's New in ThreadsPulse %@" = "ThreadsPulse %@ 新功能";
-"Build your own post time from relative time, weekday, date and time, in any order" = "用相对时间、星期、日期与时间自由组合帖子时间，顺序也能调整";
-"See each kind of cache with its size and choose what to clear" = "按类型显示缓存大小，自行选择要清除哪些";
-"Today's Numbers" = "今日统计";
-"The card at the top of the settings shows today's blocked ads and hidden posts" = "设置顶部的信息卡会显示今天拦截的广告与隐藏的帖子";
-"Ads between the replies of a thread are blocked too" = "帖子回复之间的广告也会拦截";
+"What's New in ThreadsPulse %@" = "ThreadsPulse %@ 更新内容";
 "Updated to the latest version" = "已更新到最新版本";
 "Get Started" = "开始使用";
 
@@ -567,12 +565,20 @@
 "Muted Rules" = "屏蔽规则";
 "Keywords, @authors and /regex/ rules, with how long each is muted" = "关键词、@账号与 /正则表达式/ 规则，以及各自的屏蔽期限";
 "Authors already read, so they don't have to be read again after reinstalling" = "已读取的作者信息，重新安装后不用再读取一次";
-"Export your settings to a file, and import it after reinstalling or on another device." = "将设置导出为文件，重新安装或换手机后再导入，屏蔽规则与作者信息会与现有的合并。作者信息最多保存 21 天（没有地区的为 1 天），过期的不会导入，建议在重新安装前再导出一次。";
+"Export your settings to a file, and import it after reinstalling or on another device." = "将设置导出为文件，重新安装或换手机后再导入，屏蔽规则与作者信息会与现有的合并。作者信息最多保存 60 天（没有地区的为 7 天），过期的不会导入，建议在重新安装前再导出一次。";
 
 /* Saved files */
 "Tap: playing music" = "点击：播放音乐";
 "Disable Music Autoplay" = "停用音乐自动播放";
 "Music added to posts won't play by itself; tap the music to play it" = "帖子附加的音乐不会自动播放，点按音乐才会播放";
+"Show Video Time" = "显示视频时间";
+"Shows the current time and length above the progress bar of a video" = "在视频进度条上方显示当前时间与总时长";
+"Time Style" = "时间样式";
+"Left" = "左";
+"Right" = "右";
+"Remaining" = "剩余";
+"Split" = "两侧";
+"Left and Right show 0:12 / 1:30 on that side; Remaining shows -1:18 on the right; Split shows 0:12 on the left and 1:30 on the right" = "左、右：在该侧显示 0:12 / 1:30\n剩余：在右侧显示 -1:18\n两侧：左边 0:12、右边 1:30";
 "Music autoplay blocked" = "已阻止音乐自动播放";
 "Save Cover Photo" = "保存背景图";
 "Cover Photo" = "背景图";
@@ -645,7 +651,71 @@
 "Right before or after Time, the two are shown together" = "紧接在时间前后时，两者会合并显示";
 "Tap a part to turn it on or off, and drag ≡ to change the order. With only Relative Time on, Threads shows its own time." = "点按项目即可开启或关闭，拖动 ≡ 可调整顺序。只开启相对时间时，会显示 Threads 原本的时间。";
 "After a change, reopen Threads to apply it to every post." = "更改后重新打开 Threads，即可应用到所有帖子。";
-
+"Debug Log" = "调试记录";
+"No debug log yet. Turn on Debug Hints in Advanced, reproduce the problem, then come back here to share it." = "还没有调试记录。请先到“高级”开启调试提示，重现问题后再回到这里分享。";
+"%ld lines, %@. Includes Debug Hints, author info diagnostics and device details. It stays on your device until you share it." = "共 %ld 行，%@。包含调试提示、作者信息诊断与设备信息。分享之前不会离开你的手机。";
+"Debug log cleared" = "已清除调试记录";
+"Font" = "字体";
+"System Font" = "系统字体";
+"Search Fonts" = "搜索字体";
+"Imported Fonts" = "导入的字体";
+"iOS Fonts" = "iOS 字体";
+"Parts drawn by iOS, such as the keyboard and system menus, keep the system font." = "由 iOS 绘制的部分（例如键盘和系统菜单）仍使用系统字体。";
+"Supports .ttf, .otf and .ttc files. Import every weight of a family (such as Regular and Bold) so bold text stays bold; a variable font covers all weights in one file." = "支持 .ttf、.otf 和 .ttc 文件。同一字体家族请导入所有字重（例如 Regular 和 Bold），粗体文字才会保持粗体；可变字体一个文件就包含所有字重。";
+"Every conversation on Threads starts here. 0123456789" = "Threads 上的每一段对话，都从这里开始。0123456789";
+"Display Name" = "显示名称";
+"Import Font Files…" = "导入字体文件…";
+"Restart Threads to Apply?" = "重新启动 Threads 以应用？";
+"Threads closes; the new font is used when you open it again." = "Threads 会关闭，再次打开时就会使用新字体。";
+"Threads closes; changes such as the font and post times fully apply when you open it again." = "Threads 会关闭，再次打开后，字体、帖子时间等更改才会全部应用。";
+"Restart Now" = "立即重新启动";
+"Downloads that haven't finished will stop. Download them again after reopening Threads." = "尚未完成的下载会中断，重新打开 Threads 后需要再下载一次。";
+"%ld files couldn't be added. They may not be fonts." = "%ld 个文件无法添加，可能不是字体文件。";
+"Added %@" = "已添加 %@";
+"Text Size" = "文字大小";
+"Larger text may be cut off in some places." = "文字放大后，部分地方可能会被截断。";
+"Close Threads to Apply" = "关闭 Threads 以应用";
+"Rename" = "重命名";
+"Each import is kept on its own, even when fonts share a name. Touch and hold one to pick its variant, rename or delete it." = "每次导入都会分开保存，字体名称相同也不会互相替换。长按可选择地区版本、重命名或删除。";
+"Outline" = "外框";
+"Draws a rounded outline around the info. When off, it's plain gray text like the post time." = "在信息外加上圆角外框。关闭时改为与发帖时间一样的灰色文字。";
+"For iOS 16 to iOS 18: makes the tab bar and the floating + button see-through. On iOS 26 and later, this switch isn't shown in the settings" = "适用 iOS 16 到 iOS 18：底部标签栏和浮动的“＋”按钮改为透明玻璃。iOS 26 以上的设置里不会显示这个开关";
+"Tap a video to open it full screen, or its sound icon to play it in place; videos you scroll back to don't start by themselves" = "点视频打开全屏，点喇叭在原处播放；滑回来的视频也不会自动播放";
+"If Author Info's outline doesn't suit a font, turn off Outline in Author Info." = "如果作者信息的外框与字体不协调，可以到“作者信息”关闭“外框”。";
+"This hour's reading quota is used up, resumes in %ld min" = "本小时的读取额度已用完，%ld 分钟后恢复";
+"Today's reading quota is used up, resumes in about %ld h" = "今天的读取额度已用完，约 %ld 小时后恢复";
+"Paused after several failed reads in a row, resumes in %ld min" = "连续读取失败，暂停中，%ld 分钟后恢复";
+"Can save original-size photos, and each file's name, date, author and album follow its own post" = "可下载原图；每个文件的文件名、日期、作者和相簿，都以各自所属的帖子为准";
+"No longer affect profiles, search or activity" = "不再影响个人主页、搜索和通知页面";
+"New Features" = "新功能";
+"Improvements" = "改进";
+"Fixes" = "修复";
+"After importing or resetting settings, asks whether to restart Threads" = "导入或重置设置后，会询问是否重新启动 Threads";
+"Also applies to posts older than 7 days" = "也会应用到超过 7 天的旧帖子";
+"Shows “@author +N” for downloads with several authors, and warns about unfinished downloads before restarting or clearing the cache" = "有多位作者时显示“@作者 +人数”；还有下载未完成时，重新启动或清除缓存前会先提醒";
+"The menu on iOS 26 and iPad now has Cancel Download" = "iOS 26 和 iPad 的菜单加上“取消下载”";
+"Overly complex patterns no longer freeze the home feed, and an invalid rule added from a post's menu is pointed out" = "太复杂的规则不会再卡住首页；从帖子菜单加入的规则写错时会提示";
+"Smoother scrolling when shown on its own line" = "另起一行显示时，滑动更顺畅";
+"These problems are fixed in this version" = "这些问题在这一版已经修复";
+"With Disable Autoplay on, videos could open to a black screen" = "开启“停用自动播放”时，点开视频可能是黑屏";
+"Notifications had no text in re-signed IPAs built with this project" = "用本项目打包并重新签名的 IPA，通知没有内容";
+"Signing in or signing up could get stuck on follow suggestions" = "登录或注册后，可能卡在关注推荐";
+"The date above notepad-style posts was treated as part of the post" = "便签样式上方的日期被当成帖子内容";
+"Author Info was squeezed by the QR code used for screenshots" = "作者信息被截屏用的二维码挤到";
+"The kept file was lost when Download Again was canceled or failed" = "“重新下载”取消或失败时，原本留存的文件会丢失";
+"Video conversion could get stuck, for example after leaving Threads and coming back" = "视频转码可能卡住，例如切到后台再回来";
+"Thread downloads stayed at 0% after canceling the quality menu" = "整串下载在画质菜单取消后卡在 0%";
+"Threads could crash while saving to Photos" = "保存到“照片”时可能闪退";
+"The download progress at the top might not appear after allowing Photos access for the first time" = "第一次允许访问照片后，上方的下载进度可能不出现";
+"Dragging to reorder while searching or filtering moved the wrong download" = "搜索或筛选时，拖动排序会移错项目";
+"Unrelated posts, or the reply you opened, could be hidden" = "误藏不相关的帖子，或点进去看的那条回复";
+"A 24-hour or 7-day mute added again after it expired might not work" = "屏蔽 24 小时或 7 天的规则到期后，再加一次可能不起作用";
+"Other" = "其他";
+"The likes and replies row was cut off when sharing to a story" = "分享到快拍时，底部点赞和回复那一行被截断";
+"New accounts weren't recognized in Russian and Arabic" = "俄语和阿拉伯语界面无法判断新账号";
+"The font, text size and defaults weren't restored correctly from a backup" = "导入备份后，字体、文字大小和默认值没有正确还原";
+"Links and Quick Translate text containing “+” came out wrong" = "含有“+”的链接和快速翻译内容出错";
+"Sileo showed the wrong version number" = "Sileo 显示的版本号不对";
 "A message was unsent" = "一条消息已被撤回";
 "Modified and optimized: By %@" = "二改优化：By %@";
 "Slide to Lock 2x" = "滑动锁定 2 倍速";

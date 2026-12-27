@@ -65,9 +65,9 @@ int main(void) { @autoreleasepool {
     [TPPrefs resetAll];
     NSCAssert(!TPNotificationPrefsReadKeepUnsent() && ![TPPrefs boolForKey:TPKeyKeepUnsent], @"Reset clears both stores");
     NSData *enabledImport = [NSJSONSerialization dataWithJSONObject:@{@"settings": @{TPKeyKeepUnsent: @YES}} options:0 error:NULL];
-    NSCAssert([TPPrefs importJSONData:enabledImport] == 1 && TPNotificationPrefsReadKeepUnsent(), @"Import reaches the real setter and mirror");
+    NSCAssert([TPPrefs importJSONData:enabledImport mutedRules:NULL authors:NULL] == 1 && TPNotificationPrefsReadKeepUnsent(), @"Import reaches the real setter and mirror");
     NSData *disabledImport = [NSJSONSerialization dataWithJSONObject:@{@"settings": @{TPKeyKeepUnsent: @NO}} options:0 error:NULL];
-    NSCAssert([TPPrefs importJSONData:disabledImport] == 1 && !TPNotificationPrefsReadKeepUnsent(), @"Import mirrors off");
+    NSCAssert([TPPrefs importJSONData:disabledImport mutedRules:NULL authors:NULL] == 1 && !TPNotificationPrefsReadKeepUnsent(), @"Import mirrors off");
     method_setImplementation(getter, original);
     [NSFileManager.defaultManager removeItemAtURL:root error:NULL];
     puts("notification preference mirror: PASS (real Foundation/files; in-memory source defaults, no device/AppGroup entitlement test)");
